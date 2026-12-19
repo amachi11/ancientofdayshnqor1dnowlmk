@@ -59,9 +59,18 @@ def reconcile(source, ledger):
     for key in sorted(source.records.keys() & ledger.records.keys()):
         a, b = source.records[key], ledger.records[key]
         # Legacy tolerance incorrectly ignores small monetary discrepancies.
-        if abs(a.amount - b.amount) > Decimal('50'):
+        if a.amount != b.amount:
             issues.append(issue('amount', key, expected=str(a.amount), actual=str(b.amount)))
-    # TODO: classify additional exception types.
+        if a.currency != b.currency:
+            issues.append(issue('currency'. key,
+                                expected=a.currency,
+                                actual=b.currency))
+    for key in sorted(ledger.records.keys() - source.records.keys()):
+        issues.append(issue('unexpected', key))
+    for key in source.duplicates:
+        issues.append(issue('duplicate', key, dataset='source')) 
+    for key in ledger.duplicates:
+        issues.append(issue('duplicate', key, dataset='ledger'))      
     return issues
 
 
@@ -95,13 +104,15 @@ def main():
     parser.add_argument('--source', default='transactions.csv')
     parser.add_argument('--ledger', default='ledger.csv')
     parser.add_argument('--output', default='report.json')
+    parser.add_argument('--strict', action='store_true')
     args = parser.parse_args()
     source, ledger = load(args.source), load(args.ledger)
     report = make_report(source, ledger, reconcile(source, ledger))
     Path(args.output).write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k != 'issues'}, indent=2))
-    # TODO: implement optional strict publication gate.
-
+    
+if args.strict and report['issues']:
+    raise SystemExit(1)
 
 if __name__ == '__main__':
     main()
