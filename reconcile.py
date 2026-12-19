@@ -62,7 +62,7 @@ def reconcile(source, ledger):
         if a.amount != b.amount:
             issues.append(issue('amount', key, expected=str(a.amount), actual=str(b.amount)))
         if a.currency != b.currency:
-            issues.append(issue('currency'. key,
+            issues.append(issue('currency', key,
                                 expected=a.currency,
                                 actual=b.currency))
     for key in sorted(ledger.records.keys() - source.records.keys()):
