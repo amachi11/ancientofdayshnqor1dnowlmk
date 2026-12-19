@@ -69,7 +69,7 @@ jobs:
       - name: Verify strict validation
         run: |
           result=0
-          python reconcile.py --ledger ledger.csv --strict --output rejected.json ||
+          python reconcile.py --ledger ledger.csv --strict --output rejected.json || result=$?
           test "$result" -eq 1
           python reconcile.py --ledger transactions.csv --strict --output clean.json
   approve:
