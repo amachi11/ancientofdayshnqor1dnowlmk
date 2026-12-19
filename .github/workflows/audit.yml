@@ -1,20 +1,106 @@
+# Practice scaffold: existing regression and audit setup.
+# Remaining exercise: add strict-mode tests and conditional publication jobs.
 name: Financial Audit
-on: [push, workflow_dispatch]
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Ledger scenario
+        required: true
+        type: choice
+        options:
+          - defective
+          - clean
+        default: defective
 
 permissions:
   contents: read
+
 jobs:
   baseline:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5  
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Run regression tests
         run: python -m unittest -v
-        
-      
 
-
-  
+  audit:
+    needs: baseline
+    runs-on: ubuntu-latest
+    outputs:
+      status: ${{ steps.decision.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate financial report
+        env:
+          SCENARIO: ${{ inputs.scenario || 'defective' }}
+        run: |
+          if [ "$SCENARIO" = "clean" ]; then
+            python reconcile.py --ledger transactions.csv
+          else
+            python reconcile.py --ledger ledger.csv
+          fi
+      - name: Read audit decision
+        id: decision
+        run: |
+          status=$(python -c "import json; print(json.load(open('report.json'))['status'])")
+          case "$status" in PASS|REVIEW) ;; *) exit 1 ;; esac
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Upload diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: report.json
+          if-no-files-found: error
+      - name: Verify strict validation
+        run: |
+          result=0
+          python reconcile.py --ledger ledger.csv --strict --output rejected.json ||
+          test "$result" -eq 1
+          python reconcile.py --ledger transactions.csv --strict --output clean.json
+  approve:
+    needs: audit
+    if: needs.audit.outputs.status =='PASS'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: audit-report
+      - name: Verify approval
+        run: |
+          python3 -c "import json; assert len(json.load(open('report.json'))['issues']) == 0"
+         name: Publish approved report  
+         uses: actions/upload-artifact@v4
+        with:
+          name: approved-report
+          path: report.json
+  exception:
+    needs: audit
+    if: needs.audit.outputs.status =='REVIEW'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: audit-report
+      - name: Verify financial exceptions
+        run: |
+          python3 -c "import json; assert len(json.load(open('report.json'))['issues']) == 0"
+         name: Publish exception report  
+         uses: actions/upload-artifact@v4
+        with:
+          name: exception-report
+          path: report.json      
+ 
