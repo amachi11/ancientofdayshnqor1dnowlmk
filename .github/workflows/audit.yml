@@ -49,10 +49,11 @@ jobs:
           SCENARIO: ${{ inputs.scenario || 'defective' }}
         run: |
           if [ "$SCENARIO" = "clean" ]; then
-            python reconcile.py --ledger transactions.csv
-          e  lse
-            python reconcile.py --ledger ledger.csv
+            python reconcile.py --ledger transactions.csv --output report.json
+          else
+            python reconcile.py --ledger ledger.csv --output report.json
           fi
+          test -s report.json
       - name: Read audit decision
         id: decision
         run: |
@@ -97,7 +98,7 @@ jobs:
           name: audit-report
       - name: Verify financial exceptions
         run: |
-          python3 -c "import json; assert len(json.load(open('report.json'))['issues']) == 0"
+          python3 -c "import json; assert len(json.load(open('report.json'))['issues']) > 0"
       - name: Publish exception report  
         uses: actions/upload-artifact@v4
         with:
