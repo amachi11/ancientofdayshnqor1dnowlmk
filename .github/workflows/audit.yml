@@ -50,7 +50,7 @@ jobs:
         run: |
           if [ "$SCENARIO" = "clean" ]; then
             python reconcile.py --ledger transactions.csv
-          else
+          e  lse
             python reconcile.py --ledger ledger.csv
           fi
       - name: Read audit decision
@@ -82,8 +82,8 @@ jobs:
       - name: Verify approval
         run: |
           python3 -c "import json; assert len(json.load(open('report.json'))['issues']) == 0"
-         name: Publish approved report  
-         uses: actions/upload-artifact@v4
+      - name: Publish approved report  
+        uses: actions/upload-artifact@v4
         with:
           name: approved-report
           path: report.json
@@ -101,6 +101,6 @@ jobs:
       - name: Publish exception report  
         uses: actions/upload-artifact@v4
         with:
-          name: exception-report
-          path: report.json      
+           name: exception-report
+           path: report.json      
  
