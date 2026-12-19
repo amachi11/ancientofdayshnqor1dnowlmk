@@ -98,8 +98,8 @@ jobs:
       - name: Verify financial exceptions
         run: |
           python3 -c "import json; assert len(json.load(open('report.json'))['issues']) == 0"
-         name: Publish exception report  
-         uses: actions/upload-artifact@v4
+      - name: Publish exception report  
+        uses: actions/upload-artifact@v4
         with:
           name: exception-report
           path: report.json      
